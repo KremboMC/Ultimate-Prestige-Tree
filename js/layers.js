@@ -22,9 +22,8 @@ addLayer("p", {
     },
     gainMult() { // Calculate the multiplier for main currency from bonuses
         let mult = new Decimal(1)
-        let ten = new Decimal(10)
         if(hasMilestone("p", 1)) mult = mult.times(player.points.add(1).pow(0.15))
-        mult = mult.times(ten.pow(getBuyableAmount("e", 21)))
+        mult = mult.times(new Decimal(10).pow(getBuyableAmount("e", 21)))
         return mult
     },
     gainExp() { // Calculate the exponent on main currency from bonuses
@@ -52,9 +51,9 @@ addLayer("p", {
             done() { return hasUpgrade("p", 14)}
         },
         3: {
-            requirementDescription: "1e300,000 Points",
+            requirementDescription: "1e25,000 Points",
             effectDescription: "Welcome to the Slowdown...",
-            done() { return player.points.gte("e300000") }
+            done() { return player.points.gte("e25000") }
         }
     },
     upgrades: {
@@ -98,14 +97,9 @@ addLayer("p", {
             description: "Row 3 Nodes reset nothing.",
             cost: new Decimal("1e100")
         },
-        24: {
-            title: "True Prestige point 8",
-            description: "Super-Booster's and Super-Generator's point effect is 2x stronger.",
-            cost() {return new Decimal("e300")}
-        }
     },
     doReset(resettingLayer){
-        if (layers[resettingLayer].row > this.row) {
+        if (layers[resettingLayer].row > this.row && layers[resettingLayer].row != 5) {
             let keep = []
             if (hasUpgrade("p", 12)) keep.push("upgrades")
             keep.push("milestones")
@@ -115,7 +109,7 @@ addLayer("p", {
     passiveGeneration() {
         if(hasUpgrade("p", 22)) return 1
         return 0
-    }
+    },
 })
 
 addLayer("mp", {
@@ -170,9 +164,9 @@ addLayer("mp", {
                 enh_multi = enh_multi.add(getBuyableAmount("e", 22).divideBy(10))
                 if(hasMilestone("te", 1)) exp = exp.add(0.3)
                 let base_effect = player[this.layer].points.add(1).pow(exp).times(enh_multi)
-                let softcapStart = new Decimal("e1e5")
+                let softcapStart = new Decimal("1e1e4")
                 if(base_effect.gte(softcapStart)) {
-                    base_effect = softcapStart.mul(base_effect.div(softcapStart).pow(0.5).log(2))
+                    base_effect = softcapStart.times(base_effect.root(100).add(1))
                 }
                 return base_effect
             },
@@ -182,13 +176,12 @@ addLayer("mp", {
                 enh_multi = enh_multi.add(getBuyableAmount("e", 22).divideBy(10))
                 if(hasMilestone("te", 1)) exp = exp.add(0.3)
                 let base_effect = player[this.layer].points.add(1).pow(exp).times(enh_multi)
-                let softcapStart = new Decimal("e1e5")
+                let softcapStart = new Decimal("1e1e4")
                 if(base_effect.gte(softcapStart)) {
-                    base_effect = softcapStart.mul(base_effect.div(softcapStart).pow(0.5))
+                    base_effect = softcapStart.times(base_effect.root(100).add(1))
                 }
-                let eff = tmp[this.layer].upgrades[this.id].effect
-                let softcapText = eff.gte("1e1e5") ? "(softcapped)" : ""
-                return format(eff) + "x" + softcapText
+                let softcapText = base_effect.gte("1e1e4") ? " (softcapped)" : ""
+                return format(tmp[this.layer].upgrades[this.id].effect) + "x" + softcapText
             },
         },
         13: {
@@ -352,9 +345,7 @@ addLayer("b", {
             currencyInternalName: "bl",
             currencyLayer: "b",
             effect() {
-                let exp = new Decimal(0.5)
-                let mult = new Decimal(1)
-                return player.b.bl.times(10).root(2).log(1.055).pow(exp).times(mult)
+                return player.b.bl.times(10).sqrt().log(1.055).pow(0.5)
             },
             effectDisplay() {return format(upgradeEffect(this.layer, this.id))+"x"}
         },
@@ -598,6 +589,7 @@ addLayer("g", {
         if(hasUpgrade("f", 14)) gpProduced = gpProduced.times(10)
         if(player.sg.unlocked) gpProduced = gpProduced.times(tmp.sg.gpEff)
         if(hasUpgrade("f", 21)) gpProduced = gpProduced.pow(1.1)
+        if(getBuyableAmount("re", 31).gte(1)) gpProduced = gpProduced.times(buyableEffect("re", 31))
         return gpProduced
     },
     buyables: {
@@ -1093,7 +1085,7 @@ addLayer("e", {
             title: "Point Enhancement",
             cost(x) {return x.pow(x.pow(x.divideBy(5))).add(1)
             },
-            display() {return "Owned: " + formatWhole(player.e.buyables[12]) + "\nBrings point gain to the power ^" + format(player.e.buyables[12].divideBy(100).add(1)) + ".\nCost: " + format(this.cost()) + " points."
+            display() {return "Owned: " + formatWhole(player.e.buyables[12]) + "\nBrings point gain to the power ^" + format(player.e.buyables[12].divideBy(1000).add(1)) + ".\nCost: " + format(this.cost()) + " points."
             },
             buy() {
                 player.points = player.points.sub(this.cost())
@@ -1156,7 +1148,7 @@ addLayer("e", {
             cost(x) {return x.pow(x.pow(x))
             },
             display() {
-                return "Owned: " + formatWhole(player.e.buyables[23]) + "\n'Bring point gain to the power of ^" + format(player.e.buyables[23].divideBy(50).add(1)) + ".\nCost: " + format(this.cost()) + " points."
+                return "Owned: " + formatWhole(player.e.buyables[23]) + "\n'Bring point gain to the power of ^" + format(player.e.buyables[23].divideBy(500).add(1)) + ".\nCost: " + format(this.cost()) + " points."
             },
             buy() {
                 player.points = player.points.sub(this.cost())
@@ -1424,7 +1416,7 @@ addLayer("t" , {
         },
         62: {
             title: "Powers!",
-            description: "Brings point gain to the power of ^1.1.",
+            description: "Brings point gain to the power of ^1.01.",
             cost() {return new Decimal("5e5")},
             currencyDisplayName: "Time Crystals",
             currencyInternalName: "tc",
@@ -1769,6 +1761,7 @@ addLayer("f" , {
 addLayer("te" , {
     name: "Technological Advancements",
     symbol: "Ta",
+    branches: ["re"],
     position: 3,
     startData() { return {
         unlocked: false,
@@ -1821,7 +1814,7 @@ addLayer("te" , {
         },
         4: {
             requirementDescription: "5 Technological Advancements",
-            effectDescription: "Unlock Research and Honor.",
+            effectDescription: "Unlock Research and Honor. 1e10x Point gain.",
             done() {return player.te.points.gte(5)}
         }
     }
@@ -1967,7 +1960,7 @@ addLayer("tt" , {
             unlocked() {
                 return player.tt.buyables[22].gte(1)
             },
-            purchaseLimit() {return new Decimal(20)}
+            purchaseLimit() {return new Decimal(15)}
         },
         32: {
             title: "18 -- Simpler Enhancements",
@@ -2389,7 +2382,6 @@ addLayer("sb", {
     },
     pointEff() {
         let base_eff = new Decimal(0.01)
-        if(hasUpgrade("p", 24)) base_eff = base_eff.times(2)
         let ret_eff = new Decimal(1)
         ret_eff = ret_eff.add(base_eff.times(player.sb.points))
         return ret_eff
@@ -2423,7 +2415,7 @@ addLayer("sg", {
         points: new Decimal(0)
     }},
     color: "#98cf9b",
-    requires: new Decimal(8),
+    requires: new Decimal(20),
     resource: "Super Generators",
     baseResource: "Generators",
     baseAmount() {return player.g.points},
@@ -2455,7 +2447,6 @@ addLayer("sg", {
     },
     pointEff() {
         let base_eff = new Decimal(0.01)
-        if(hasUpgrade("p", 24)) base_eff = base_eff.times(2)
         let ret_eff = new Decimal(1)
         ret_eff = ret_eff.add(base_eff.times(player.sg.points))
         return ret_eff
@@ -2478,5 +2469,122 @@ addLayer("sg", {
         "blank",
     ],
     resetsNothing() {return hasUpgrade("p", 23)}
+}),
+
+addLayer("re", {
+    name: "Research",
+    symbol: "Re",
+    position: 3,
+    startData() { return {
+        unlocked: false,
+        points: new Decimal(0),
+        rp: new Decimal(0)
+    }},
+    color: "#16afec",
+    requires: new Decimal(5),
+    resource: "Research Vials",
+    baseResource: "Technological Advancements",
+    baseAmount() {return player.te.points},
+    type: "static",
+    exponent: 1,
+    gainMult() {
+        mult = new Decimal(1)
+        return mult
+    },
+    gainExp() {
+        return new Decimal(1)
+    },
+    row: 4,
+    layerShown() {
+        if(hasMilestone("te", 4) || player.re.unlocked) return true
+        return false
+    },
+    milestones: {
+        0: {
+            requirementDescription: "1 Research Vial",
+            effectDescription: "Unlocks the Research Tree tab.",
+            done() {return player.re.points.gte(1)}
+        },
+        1: {
+            requirementDescription: "3 Research Vials",
+            effectDescription: "Unlock Research vials 4-6.",
+            done() {return player.re.points.gte(3)}
+        },
+        2: {
+            requirementDescription: "10 Research Vials",
+            effectDescription: "Does something. I don't know what, but it does something.",
+            done() {return player.re.points.gte(10)}
+        }
+    },
+    buyables: {
+        11: {
+            title: "Buy a Research Point (RP)",
+            cost(x) {return new Decimal("1e100000").pow(x)},
+            display() {return "Gain 1 RP.\nCost: " + format(this.cost()) + " Points.\n Owned: " + format(player.re.rp)},
+            buy() {
+                player.points = player.points.sub(this.cost())
+                player.re.rp = player.re.rp.add(1)
+                player.re.buyables[11] = player.re.buyables[11].add(1)
+            },
+            canAfford() {
+                return player.points.gte(this.cost())
+            },
+        },
+        21: {
+            title: "Pointified (A1)",
+            cost(x) {return new Decimal(1)},
+            display() {return "Multiply point gain by best RP times 10.\nCost: " + format(this.cost()) + " RP.\n effect: " + format(getBuyableAmount("re", 11).times(10)) + "x"},
+            buy() {
+                player.re.rp = player.re.rp.sub(this.cost())
+                player.re.buyables[21] = player.re.buyables[21].add(1)
+            },
+            canAfford() {
+                return player.re.rp.gte(this.cost())
+            },
+            purchaseLimit() {return new Decimal(1)},
+            unlocked() {return player.re.buyables[11].gte(1)},
+            effect() {
+                return getBuyableAmount("re", 11).times(10)
+            },
+            branches: [31, 32]
+        },
+        31: {
+            title: "Generated better (B1)",
+            cost(x) {return new Decimal(1)},
+            display() {return "Multiplies GP by "+ format(new Decimal("1e100").pow(getBuyableAmount("re", 31))) + "x.\nCost: " + format(this.cost()) + " RP."},
+            buy() {
+                player.re.rp = player.re.rp.sub(this.cost())
+                player.re.buyables[31] = player.re.buyables[31].add(1)
+            },
+            canAfford() {
+                return player.re.rp.gte(this.cost())
+            },
+            unlocked() {return player.re.buyables[21].gte(1)},
+            purchaseLimit() {return new Decimal(3)},
+            effect() {
+                return new Decimal("1e100").pow(getBuyableAmount("re", 31))
+            }
+        },
+    },
+    tabFormat: {
+        "Vials (WIP)": {
+            content: [
+                "main-display",
+                "prestige-button",
+                "resource-display",
+                "blank",
+                "milestones",
+                "blank",
+                "upgrades"
+            ]
+        },
+        "Research Tree": {
+            content: [
+                "buyables"
+            ],
+            unlocked() {return hasMilestone("re", 0)}
+        }
+    },
+
 })
 

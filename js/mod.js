@@ -12,35 +12,48 @@ let modInfo = {
 
 // Set your version in num and name
 let VERSION = {
-	num: "0.2.3",
-	name: "Preperations...",
+	num: "0.3.1",
+	name: "Slowdown 0.3.1 - Balancing and research",
 }
 
-let changelog = `<h1>Changelog:</h1><br>
-	<h3>v0.2</h3><br>
-	- Added Enhancements Node <br>
-	- Added Time Node<br><br>
+let changelog = `<h1>Changelog:</h1><br><br>
+	<h2>v0.2 - End of Alpha</h2><br>
+	-Added Enhancements Node <br>
+	-Added Time Node<br><br>
 	<h3>v0.2.1</h3><br>
-	-added Factory node<br><br>
+	-Added Factory node<br><br>
 	<h3>v0.2.2</h3><br>
-	-added Technological advancements node<br>
-	-bug fixes and balancing<br>
-	-booster liquid<br><br>
+	-Added Technological advancements node<br>
+	-Bug fixes and balancing<br>
+	-Booster Liquid<br><br>
 	<h3>v0.2.3</h3><br>
 	-Added missing upgrades from Te milestone 1<br>
 	-Booster Liquid now has 3 plants and 3 upgrades<br>
 	-Added a new F milestone<br>
 	-Generator 7<br>
 	-Bug fixes and balancing<br><br>
-	<h3>v0.3</h3><br>
+	<h2>v0.3 - The slowdown Era</h2><br>
 	-Added Time Travel Node<br>
 	-Added Gears Node<br>
-	-added Workers Node<br>
-	-added super-boosters and super-generators<br>
-	-added many new upgrades and milestones<br>
-	-tons of bug fixes and balancing<br>
-	-new endgame goal<br>
-	-The slowdown Era has begun...<br>
+	-Added Workers Node<br>
+	-Added super-boosters and super-generators<br>
+	-Added many new upgrades and milestones<br>
+	-Tons of bug fixes and balancing<br>
+	-New endgame goal<br>
+	-The slowdown Era has begun...<br><br>
+	<h3>v0.3.1</h3><br>
+	-Foundations for the research node<br>
+	-Tons of balancing and optimizing:<br>
+	    -Removed TPP8<br>
+		-Synergism's softcap starts sooner<br>
+		-Powers! upgrade now gives a smaller boost<br>
+		-Point enhancement and Better point enhancement now give a smaller boost<br>
+		-Slowdown era starts sooner, when Synergism softcaps<br>
+		-SB and SG power bonuses are now additive and not multiplicative<br>
+		-Point enhancement and Better point enhancement bonuses are additive and not multiplicative<br>
+		-Many small improvements, reducing variable amounts<br>
+	-Endgame is now 1e10,000 points<br>
+	<br>
 	`
 
 let winText = `You beat the game! Not much to it right now... But there will be more!`
@@ -116,6 +129,7 @@ function getPointGen() {
 
 	//technological-advancements
 	if(hasMilestone("te", 0)) gain = gain.times(2)
+	if(hasMilestone("te", 4)) gain = gain.times("1e10")
 
 	//time-travel
 	if(getBuyableAmount("tt", 12).gte(1)) gain = gain.times(player.tt.points.root(10).pow(0.3).log(2).add(5))
@@ -127,21 +141,24 @@ function getPointGen() {
 	//workers
 	gain = gain.times(new Decimal(10).pow(getBuyableAmount("w", 11)))
 
+	//research
+	if(getBuyableAmount("re", 21).gte(1)) gain = gain.times(getBuyableAmount("re", 21).times(10))
+
 	///POWERS
 	//enhancers
-	gain = gain.pow(getBuyableAmount("e", 12).divideBy(100).add(1))
-	gain = gain.pow(getBuyableAmount("e", 23).divideBy(50).add(1))
+	gain = gain.pow(getBuyableAmount("e", 12).divideBy(1000).add(getBuyableAmount("e", 23).divideBy(500)).add(1))
 	//time
-	if(hasUpgrade("t", 62)) gain = gain.pow(1.1)
+	if(hasUpgrade("t", 62)) gain = gain.pow(1.01)
 
-	//super-boosters
-	gain = gain.pow(tmp.sb.pointEff)
+	//super-boosters and super-generators
+	gain = gain.pow(tmp.sb.pointEff.add(tmp.sg.pointEff).sub(1))
 
-	//super-generators
-	gain = gain.pow(tmp.sg.pointEff)
 
 	//time-travel
 	gain = gain.pow(getBuyableAmount("tt", 31).divideBy(100).add(1))
+
+	///CHALLENGE RESTRICTIONS
+	//point challanges
 
 	///RETURN
 	return gain
@@ -153,12 +170,12 @@ function addedPlayerData() { return {
 
 // Display extra things at the top of the page
 var displayThings = [
-	`Reach 1e550,000 Points to win!`
+	`Reach 1e10,000 Points to win!`
 ]
 
 // Determines when the game "ends"
 function isEndgame() {
-	return player.points.gte(new Decimal("e550000"))
+	return player.points.gte(new Decimal("e10000"))
 }
 
 
