@@ -54,6 +54,12 @@ let changelog = `<h1>Changelog:</h1><br><br>
 		-Many small improvements, reducing variable amounts<br>
 	-Endgame is now 1e10,000 points<br>
 	<br>
+	<h3>v0.3.2</h3><br>
+	-Research Patch 1!
+	-Added viranium gears and the first 6 research upgrades!
+	-10 new gears upgrades and massive bonuses!
+	-some reworks behind the scenes
+	-More balancing
 	`
 
 let winText = `You beat the game! Not much to it right now... But there will be more!`
@@ -137,12 +143,14 @@ function getPointGen() {
 	//gears
 	if(hasUpgrade("ge", 14)) gain = gain.times(upgradeEffect("ge", 14))
 	if(hasUpgrade("ge", 15)) gain = gain.times(upgradeEffect("ge", 15))
+	if(hasUpgrade("ge", 35)) gain = gain.times(upgradeEffect("ge", 35))
 
 	//workers
 	gain = gain.times(new Decimal(10).pow(getBuyableAmount("w", 11)))
 
 	//research
 	if(getBuyableAmount("re", 21).gte(1)) gain = gain.times(getBuyableAmount("re", 21).times(10))
+	if(getBuyableAmount("re", 41).gte(1)) gain = gain.times(buyableEffect("re", 41))
 
 	///POWERS
 	//enhancers

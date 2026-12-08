@@ -135,6 +135,7 @@ addLayer("mp", {
         let mult = new Decimal(1)
         if(hasUpgrade("mp", 13)) mult = mult.times(upgradeEffect("mp", 13))
         if(hasUpgrade("t", 42)) mult = mult.times(upgradeEffect("t", 42))
+        if(hasUpgrade("ge", 34)) mult = mult.times(5)
         return mult
     },
     gainExp() { // Calculate the exponent on main currency from bonuses
@@ -1001,6 +1002,7 @@ addLayer("e", {
     gainMult() {
         mult = new Decimal(1)
         if(hasUpgrade("t", 52)) mult = mult.times(upgradeEffect("t", 52))
+        if(hasUpgrade("ge", 24)) mult = mult.times(upgradeEffect("ge", 24))
         mult = mult.times(new Decimal(5).pow(player.tt.buyables[32]))
         return mult
     },
@@ -1246,7 +1248,12 @@ addLayer("e", {
         "blank",
         "buyables"
     ],
-    resetsNothing() { return hasUpgrade("p", 23)}
+    resetsNothing() { return hasUpgrade("p", 23)},
+    passiveGeneration() {
+        let gen = new Decimal(0)
+        if(getBuyableAmount("re", 42).gte(1)) gen = gen.add(0.01)
+        return gen
+    }
 })
 
 addLayer("t" , {
@@ -1473,18 +1480,21 @@ addLayer("t" , {
                 let pur = new Decimal(1500)
                 if(hasUpgrade("t", 51)) pur = pur.times(100)
                 if(hasUpgrade("t", 61)) pur = pur.times(100)
+                if(hasUpgrade("ge", 33)) pur = pur.times(100)
                 return pur
             },
             display() {
                 let adder = new Decimal(1)
                 if(hasUpgrade("t", 51)) adder = adder.times(100)
                 if(hasUpgrade("t", 61)) adder = adder.times(100)
+                if(hasUpgrade("ge", 33)) adder = adder.times(100)
                 return "Cost: " + formatWhole(this.cost()) + " Time Shards" + "\nProduces " +format(adder) + " Time Crystals"
             },
             buy() {
                 let adder = new Decimal(1)
                 if(hasUpgrade("t", 51)) adder = adder.times(100)
                 if(hasUpgrade("t", 61)) adder = adder.times(100)
+                if(hasUpgrade("ge", 33)) adder = adder.times(100)
                 player.t.points = player.t.points.sub(this.cost())
                 player.t.tc = player.t.tc.add(adder)
             },
@@ -1777,8 +1787,10 @@ addLayer("te" , {
         let exp = new Decimal(4)
         if(player.te.points.gte(4)) exp = exp.add(1)
         exp = exp.sub(player.tt.buyables[23].times(0.05))
+        if(getBuyableAmount("re", 41).gte(1)) exp = exp.sub(0.3)
         return exp
     },
+    canBuyMax() {return getBuyableAmount("re", 41).gte(1)},
     gainMult() {
         mult = new Decimal("1e10")
         return mult
@@ -1816,6 +1828,12 @@ addLayer("te" , {
             requirementDescription: "5 Technological Advancements",
             effectDescription: "Unlock Research and Honor. 1e10x Point gain.",
             done() {return player.te.points.gte(5)}
+        },
+        5: {
+            requirementDescription: "6 Technological Advancements",
+            effectDescription: "Gain 1 free RP.",
+            done() {return player.te.points.gte(6)},
+            onComplete() {player.re.rp = player.re.rp.add(1)}
         }
     }
 }),
@@ -2004,7 +2022,8 @@ addLayer("ge" , {
     startData() { return {
         unlocked: false,
         points: new Decimal(0),
-        rv: new Decimal(0)
+        rv: new Decimal(0),
+        vg: new Decimal(0)
     }},
     color: "#b2bbb0",
     requires: new Decimal("e30"),
@@ -2012,8 +2031,14 @@ addLayer("ge" , {
     baseResource: "Enhancement points",
     baseAmount () { return player.e.points},
     type: "static",
-    exponent() { if(hasUpgrade("ge", 12)) return new Decimal(3.5)
-    return new Decimal(4) },
+    exponent() {
+        let exp = new Decimal(4)
+        if(hasUpgrade("ge", 12)) exp -= 0.5
+        if(hasUpgrade("ge", 31)) exp -= 0.5
+        if(hasUpgrade("ge", 41)) exp -= 0.5
+        if(hasUpgrade("ge", 44)) exp -= 0.5
+        return exp
+    },
     gainMult() {
         mult = new Decimal(1)
         return mult
@@ -2026,7 +2051,7 @@ addLayer("ge" , {
         if(hasMilestone("e", 4) || player.ge.unlocked) return true
         return false
     },
-    canBuyMax() {return false},
+    canBuyMax() {return hasUpgrade("ge", 32)},
     buyables: {
         11: {
             title: "Kinetic Energy",
@@ -2061,58 +2086,95 @@ addLayer("ge" , {
             },
             unlocked() {return player.ge.unlocked}
         },
-    },
-    update(diff){
-        if(player.ge.points.gte(1)) {
-            let rvps = new Decimal(1).times(diff)
-            let gearteeth = getBuyableAmount("ge", 12).add(10)
-            let three = new Decimal(3)
-            let gears = new Decimal(player.ge.points.sub(1))
-            if(hasUpgrade("ge", 11)) gearteeth = gearteeth.add(three)
-            if(hasUpgrade("ge", 21)) gearteeth = gearteeth.add(3)
-            if(hasUpgrade("ge", 23)) gearteeth = gearteeth.add(4)
-            let kepow = new Decimal(2)
-            if(hasUpgrade("ge", 22)) kepow = kepow.add(1)
-            let ke = new Decimal(0.001)
-            let kebought = new Decimal(player.ge.buyables[11])
-            let freeke = new Decimal(0)
-            if(hasUpgrade("ge", 13)) freeke = freeke.add(1)
-            rvps  = rvps.times(gearteeth.pow(gears)).times(ke.times(kepow.pow(kebought.add(freeke))))
-            if(player.ge.points.lt(1)) rvps = 0
-            player.ge.rv = player.ge.rv.add(rvps)
+        21: {
+            title: "Purchase a viranium gear",
+            cost(x) {
+                return new Decimal(10).add(new Decimal(5).times(player.ge.vg))
+            },
+            display() {return "You currently own " + formatWhole(player.ge.vg) + " Viranium Gears.\nViranium Gears buff these things:\nBring the effect of 'BIG BOOST' to the power of ^" + format(player.ge.vg.times(0.2).add(1)) + ".\nMultiply Revolutions/s by " + format(player.ge.vg.times(10).add(1).pow(1.1)) + "x.\nAnd add " + formatWhole(player.ge.vg.times(2)) + " Gear teeth."},
+            canAfford() {
+                return player.ge.points.gte(this.cost())
+            },
+            buy() {
+                player.ge.points = player.ge.points.sub(this.cost())
+                player.ge.vg = player.ge.vg.add(1)
+            },
+            unlocked() {return getBuyableAmount("re", 32).gte(1)},
+            effect() {
+                return player.ge.vg.times(0.2).add(1)
+            }
         }
     },
-    tabFormat: [
-        "main-display",
-        "prestige-button",
-        "resource-display",
-        "blank",
-        ["display-text", function() {
-            return "You have <h2 style = 'color: #b2bbb0'>" + format(player.ge.rv) + "</h2> Revolutions"
-        }],
-        "blank",
-        ["display-text", function() {
-            let rvps = new Decimal(1)
-            let gearteeth = getBuyableAmount("ge", 12).add(10)
-            let gears = new Decimal(player.ge.points.sub(1))
-            if(hasUpgrade("ge", 11)) gearteeth = gearteeth.add(3)
-            if(hasUpgrade("ge", 21)) gearteeth = gearteeth.add(3)
-            if(hasUpgrade("ge", 23)) gearteeth = gearteeth.add(4)
-            let kepow = new Decimal(2)
-            if(hasUpgrade("ge", 22)) kepow = kepow.add(1)
-            let ke = new Decimal(0.001)
-            let kebought = new Decimal(player.ge.buyables[11])
-            let freeke = new Decimal(0)
-            if(hasUpgrade("ge", 13)) freeke = freeke.add(1)
-            rvps  = rvps.times(gearteeth.pow(gears)).times(ke.times(kepow.pow(kebought.add(freeke))))
-            if(player.ge.points.lt(1)) rvps = 0
-            return "You are generating <h2 style = 'color: #b2bbb0'>" + format(rvps) + "</h2> Revolutions per second"
-        }],
-        "blank",
-        "buyables",
-        "blank",
-        "upgrades",
-    ],
+    getRvps() {
+        //define variables //player.ge.vg.times(10).add(1).pow(1.1)
+        let rvps = new Decimal(1)
+        let gearTeeth = getBuyableAmount("ge", 12).add(10)
+        let gears = new Decimal(player.ge.points.sub(1))
+        let kePow = new Decimal(2)
+        let kineticEnergy = new Decimal(0.001)
+        let freeKeUpgrades = new Decimal(0)
+        //Calculate Gear Teeth
+        if(hasUpgrade("ge", 11)) gearTeeth = gearTeeth.add(3)
+        if(hasUpgrade("ge", 21)) gearTeeth = gearTeeth.add(3)
+        if(hasUpgrade("ge", 23)) gearTeeth = gearTeeth.add(4)
+        if(player.ge.vg.gte(1)) gearTeeth = gearTeeth.add(player.ge.vg.times(2)) //Viranium gear Teeth
+        //Calculate KE upgrade bonus
+        if(hasUpgrade("ge", 22)) kePow = kePow.add(1)
+        if(hasUpgrade("ge", 25)) kePow = kePow.add(1)
+        if(hasUpgrade("ge", 43)) kePow = kePow.add(1)
+        //Calculate free KE upgrades
+        if(hasUpgrade("ge", 13)) freeKeUpgrades = freeKeUpgrades.add(1)
+        
+        //CALCULATE FINAL RVPS
+        rvps = rvps.times(gearTeeth.pow(gears)) //Gear Teeth bonus
+        rvps = rvps.times(kineticEnergy.times(kePow.pow(getBuyableAmount("ge", 11).add(freeKeUpgrades)))) //KE bonus
+        if(player.ge.vg.gte(1)) rvps = rvps.times(player.ge.vg.times(10).add(1).pow(1.1)) //Viranium gears bonus
+        if(getBuyableAmount("re", 43).gte(1)) rvps = rvps.times(20) //C3 Research bonus
+
+        //Case of 0 gears or less
+        if(player.ge.points.lt(1)) rvps = new Decimal(0)
+        //return RVPS
+        return rvps
+
+    },
+    update(diff){
+        let gainedRV = tmp.ge.getRvps.times(diff)
+        player.ge.rv = player.ge.rv.add(gainedRV)
+    },
+    tabFormat: {
+        "Gears": {
+            content: [
+                "main-display",
+                "prestige-button",
+                "resource-display",
+                "blank",
+                ["display-text", function() {
+                    return "You have <h2 style = 'color: #b2bbb0'>" + format(player.ge.rv) + "</h2> Revolutions"
+                }],
+                "blank",
+                ["display-text", function() {
+                    let rvpsDisplay = tmp.ge.getRvps
+                    return "You are generating <h2 style = 'color: #b2bbb0'>" + format(rvpsDisplay) + "</h2> Revolutions per second"
+                }],
+                "blank",
+                ["buyables", [1]],
+                "blank",
+                "upgrades",
+            ]
+        },
+        "Viranium Gears": {
+            content: [
+                "main-display",
+                "prestige-button",
+                "resource-display",
+                ["display-text", function() {
+                    return "You need " + formatWhole(new Decimal(10).add(new Decimal(5).times(player.ge.vg))) + " Gears to purchase the next Viranium Gear."
+                }],
+                ["buyables", [2]]
+            ],
+            unlocked() {return getBuyableAmount("re", 32).gte(1)}
+        }
+    },
     upgrades: {
         11: {
             title: "More teeth",
@@ -2158,21 +2220,11 @@ addLayer("ge" , {
             currencyInternalName: "rv",
             currencyLayer: "ge",
             effect() {
-                let rvps = new Decimal(1)
-                let gearteeth = getBuyableAmount("ge", 12).add(10)
-                let three = new Decimal(3)
-                let gears = new Decimal(player.ge.points.sub(1))
-                if(hasUpgrade("ge", 11)) gearteeth = gearteeth.add(three)
-                if(hasUpgrade("ge", 21)) gearteeth = gearteeth.add(3)
-                if(hasUpgrade("ge", 23)) gearteeth = gearteeth.add(4)
-                let kepow = new Decimal(2)
-                if(hasUpgrade("ge", 22)) kepow = kepow.add(1)
-                let ke = new Decimal(0.001)
-                let kebought = new Decimal(player.ge.buyables[11])
-                let freeke = new Decimal(0)
-                if(hasUpgrade("ge", 13)) freeke = freeke.add(1)
-                rvps  = rvps.times(gearteeth.pow(gears)).times(ke.times(kepow.pow(kebought.add(freeke))))
-                return rvps.add(1).pow(0.2).root(2).add(1)
+                let exp = new Decimal(buyableEffect("ge", 21))
+                let firstExp = new Decimal(0.2)
+                let rvpsBigBoost = tmp.ge.getRvps
+                if(hasUpgrade("ge", 42)) firstExp = firstExp.add(0.1)
+                return rvpsBigBoost.add(1).pow(firstExp).root(2).add(1).pow(exp)
             },
             effectDisplay() {return format(upgradeEffect(this.layer, this.id)) + "x"}
         },
@@ -2199,6 +2251,118 @@ addLayer("ge" , {
             currencyDisplayName: "Revolutions",
             currencyInternalName: "rv",
             currencyLayer: "ge"
+        },
+        24: {
+            title: "Pre-Rotation",
+            description: "Revolutions boost Enhancement point gain.",
+            cost: new Decimal("1e9"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            effect() {
+                return player.ge.rv.add(1).root(3).root(2)
+            },
+            effectDisplay() {return format(upgradeEffect(this.layer, this.id)) + "x"}
+        },
+        25: {
+            title: "Energy Mastery II",
+            description: "KE upgrades now quadruple cog speed.",
+            cost: new Decimal("1e12"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge"
+        },
+        31: {
+            title: "Knock-off gears",
+            description: "Gears are cheaper to buy.",
+            cost: new Decimal("5e13"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)}
+        },
+        32: {
+            title: "Max-Buy",
+            description: "You can now buy multiple gears at once.",
+            cost: new Decimal("5e14"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)}
+        },
+        33: {
+            title: "Because yes.",
+            description: "You generate 100x TC per purchase. Cost scales accordingly.",
+            cost: new Decimal("1e22"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)}
+        },
+        34: {
+            title: "Boosted, because why not.",
+            description: "You gain 5x MP.",
+            cost: new Decimal("1e26"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)},
+        },
+        35: {
+            title: "Better viranium gears",
+            description: "Each Viranium gear multiplies point gain by 100x.",
+            cost: new Decimal("1e28"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)},
+            effect() {return new Decimal(100).pow(player.ge.vg)},
+            effectDisplay() {return format(upgradeEffect(this.layer, this.id)) + "x"}
+        },
+        41: {
+            title: "Super cheap gears",
+            description: "Gears are cheaper.",
+            cost: new Decimal("5e29"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)},
+        },
+        42: {
+            title: "BIGGER BOOST",
+            description: "'BIG BOOST' is stronger.",
+            cost: new Decimal("1e43"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)}
+        },
+        43: {
+            title: "Energy mastery III",
+            description: "KE upgrades now quintuple cog speed.",
+            cost: new Decimal("5e45"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)}
+        },
+        44: {
+            title: "Disgustingly cheap gears",
+            description: "Gears are cheaper",
+            cost: new Decimal("5e49"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)}
+        },
+        45: {
+            title: "Space",
+            description: "Unlock Space exploration.",
+            cost: new Decimal("1e200"),
+            currencyDisplayName: "Revolutions",
+            currencyInternalName: "rv",
+            currencyLayer: "ge",
+            unlocked() {return getBuyableAmount("re", 32).gte(1)}
         }
     }
 }),
@@ -2563,8 +2727,69 @@ addLayer("re", {
             purchaseLimit() {return new Decimal(3)},
             effect() {
                 return new Decimal("1e100").pow(getBuyableAmount("re", 31))
-            }
+            },
+            branches: [41]
         },
+        32: {
+            title: "Viranium Gears (B2)",
+            cost(x) {return new Decimal(1)},
+            display() {return "Unlocks Viranium Gears and 10 new gears upgrades.\nCost: " + format(this.cost()) + " RP."},
+            buy() {
+                player.re.rp = player.re.rp.sub(this.cost())
+                player.re.buyables[32] = player.re.buyables[32].add(1)
+            },
+            canAfford() {
+                return player.re.rp.gte(this.cost())
+            },
+            unlocked() {return player.re.buyables[21].gte(1)},
+            purchaseLimit() {return new Decimal(1)},
+            branches: [42, 43]
+        },
+        41: {
+            title: "Ramping technology (C1)",
+            cost(x) {return new Decimal(1)},
+            display() {return "You can buy max Technological advancements. Technological advancements now slightly boost point gain, and are slightly cheaper.\nCurrently: " + format(buyableEffect("re", 41)) + "x\nCost: " + format(this.cost()) + " RP."},
+            buy() {
+                player.re.rp = player.re.rp.sub(this.cost())
+                player.re.buyables[41] = player.re.buyables[41].add(1)
+            },
+            canAfford() {
+                return player.re.rp.gte(this.cost())
+            },
+            unlocked() {return player.re.buyables[31].gte(1)},
+            effect() {
+                return new Decimal(2).pow(player.te.points)
+            },
+            purchaseLimit() {return new Decimal(1)},
+        },
+        42: {
+            title: "Enhanced Generation (C2)",
+            cost(x) {return new Decimal(1)},
+            display() {return "Generate 1% of Enhancement point generation per second.\nCost: " + format(this.cost()) + " RP."},
+            buy() {
+                player.re.rp = player.re.rp.sub(this.cost())
+                player.re.buyables[42] = player.re.buyables[42].add(1)
+            },
+            canAfford() {
+                return player.re.rp.gte(this.cost())
+            },
+            unlocked() {return player.re.buyables[32].gte(1)},
+            purchaseLimit() {return new Decimal(1)},
+        },
+        43: {
+            title: "More Revolutions! (C3)",
+            cost(x) {return new Decimal(1)},
+            display() {return "Multiply Revolution gain by 20x.\nCost: " + format(this.cost()) + " RP."},
+            buy() {
+                player.re.rp = player.re.rp.sub(this.cost())
+                player.re.buyables[43] = player.re.buyables[43].add(1)
+            },
+            canAfford() {
+                return player.re.rp.gte(this.cost())
+            },
+            unlocked() {return player.re.buyables[32].gte(1)},
+            purchaseLimit() {return new Decimal(1)}
+        }
     },
     tabFormat: {
         "Vials (WIP)": {
